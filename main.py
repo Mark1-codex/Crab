@@ -1,12 +1,14 @@
 import sys
-import logo
 import os
 import termios
-from pathlib import Path as pth
-import keyboard as kb
 import time
+import signal
+import keyboard as kb
+
+from logo import outputlogo
 from rich.console import Console
 from rich.panel import Panel
+from pathlib import Path as pth
 
 console = Console()
 sf = pth.home()
@@ -18,6 +20,12 @@ citm = sfi[0] if sfi else ""
 
 def clear_buffer():
     termios.tcflush(sys.stdin, termios.TCIOFLUSH)
+
+# Handler for smooth closing on signal interrupt
+def sigclosehandler(sig, frame):
+    os.system("clear")
+    sys.exit(0)
+signal.signal(signal.SIGINT, sigclosehandler)
 
 def render():
     os.system("clear")
@@ -33,7 +41,7 @@ def render():
         for i in range(view_start, min(view_end, len(sfi))):
             item = sfi[i]
             item_path = sf / item
-            emoji = "📁" if item_path.is_dir() else "📄"
+            emoji = "[DIR]" if item_path.is_dir() else "[FILE]"
             marker = '>' if item == citm else ' '
             if show_boxes:
                 sel = '[x]' if item in selected_items else '[ ]'
@@ -162,13 +170,8 @@ def rehook():
     kb.add_hotkey("ctrl+n", create_item)
 
 if __name__ == "__main__":
-    try:
-        render()
-        os.system("clear")
-        logo.outputlogo()
-        rehook()
-        kb.wait()
-    except KeyboardInterrupt:
-        os.system("clear")
-        print("Bye!")
-        sys.exit(0)
+    render()
+    os.system("clear")
+    outputlogo()
+    rehook()
+    kb.wait()
