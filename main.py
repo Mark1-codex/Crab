@@ -3,6 +3,7 @@ import os
 import termios
 import time
 import signal
+import subprocess
 import keyboard as kb
 
 from logo import outputlogo
@@ -77,6 +78,18 @@ def toggle_select():
     if citm in selected_items: selected_items.remove(citm)
     else: selected_items.add(citm)
     render()
+# Following 2 functions stop the rich panel from visually breaking when bypassing viewport
+def goup():
+    update("up")
+    update("down")
+    os.system("clear")
+    update("up")
+
+def godown():
+    update("down")
+    update("up")
+    os.system("clear")
+    update("down")
 
 def enter():
     global sf, citm, sfi, view_start
@@ -151,13 +164,70 @@ def create_item():
     rehook()
     render()
 
+def find_item():
+    global sf
+    os.system("clear")
+    kb.unhook_all()
+    clear_buffer()
+    print("Search in this folder (l) or on this computer (g)?")
+    searchopt = input(" > ")
+    if searchopt == "l":
+        print("Enter the search query: ")
+        query = input(" > ")
+        # Recursively search all files and folders inside sf matching the query
+        paths_list = [str(path) for path in sf.glob(f"**/*{query}*") if "->" not in str(path)]
+        if not paths_list:
+            print("No items found!")
+        else:
+            print(f"Found {len(paths_list)} items:")
+            for i in paths_list:
+                print(i)
+    elif searchopt == "g":
+        print("Enter the search query: ")
+        query = input(" > ")
+        result = subprocess.run(
+            f'tree -fi  / | grep -i {query} | grep -v "->"',
+            shell=True,
+            capture_output=True,
+            text=True
+        )
+        result = result.stdout
+        if result == "":
+            print("No items found!")
+        else:
+            paths_list = [line for line in result.splitlines() if line]
+            print(f"Found {len(paths_list)} items:")
+            for i in paths_list:
+                print(i)
+    else:
+        print("No such option.")
+    print("Press shift+ctrl to return to file manager.")
+    rehook()
+def showinfo():
+    global sf, citm
+    os.system("clear")
+    kb.unhook_all()
+    clear_buffer()
+    item_path = sf / citm
+    stat = item_path.stat()
+    info = [
+        f"Name: {item_path.name}",
+        f"Full Path: {item_path}",
+        f"Type: {'Directory' if item_path.is_dir() else 'File'}",
+        f"Size: {stat.st_size / 1024:.2f} KB",
+        f"Modified: {time.ctime(stat.st_mtime)}"
+    ]
+    info_text = "\n".join(info)
+    console.print(Panel(info_text, title="Information about selected item"))
+    print("Press shift+ctrl to return to file manager.")
+    rehook()
 def display_title_screen():
     os.system("clear")
     logo.outputlogo()
 def rehook():
     kb.unhook_all()
-    kb.add_hotkey("up", lambda: update("up"))
-    kb.add_hotkey("down", lambda: update("down"))
+    kb.add_hotkey("up", goup)
+    kb.add_hotkey("down", godown)
     kb.add_hotkey("shift+ctrl", lambda: update(""))
     kb.add_hotkey("shift+ctrl+0", display_title_screen)
     kb.add_hotkey("alt", enter)
@@ -168,7 +238,8 @@ def rehook():
     kb.add_hotkey("ctrl+m", move_items)
     kb.add_hotkey("ctrl+j", jump_to)
     kb.add_hotkey("ctrl+n", create_item)
-
+    kb.add_hotkey("ctrl+f", find_item)
+    kb.add_hotkey("ctrl+i", showinfo)
 if __name__ == "__main__":
     render()
     os.system("clear")
