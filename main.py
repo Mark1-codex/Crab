@@ -102,7 +102,7 @@ def enter():
         render()
     elif target.is_file():
         kb.unhook_all()
-        os.system(f"vi '{target}'")
+        os.system(f"vim'{target}'")
         rehook()
         render()
 
